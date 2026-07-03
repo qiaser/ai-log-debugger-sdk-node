@@ -1,77 +1,219 @@
 # ai-log-debugger-sdk
 
-Node.js SDK jo tumhari app ke andar baithi rehti hai — jab bhi koi uncaught
-error ya unhandled promise rejection aaye, khud pakar leti hai aur tumhare
-AI Log Debugger backend ko report kar deti hai. Developer ko manually kuch
-likhna nahi parta.
+[![npm version](https://img.shields.io/npm/v/ai-log-debugger-sdk.svg)](https://www.npmjs.com/package/ai-log-debugger-sdk)
+[![license](https://img.shields.io/npm/l/ai-log-debugger-sdk.svg)](LICENSE)
 
-## Install
+Official Node.js SDK for **AI Log Debugger** — automatically captures uncaught errors and unhandled promise rejections from your Node.js application and reports them to your AI Log Debugger dashboard with AI-powered fix suggestions.
+
+No manual error handling required. Install, initialize with 2 lines, and you're done.
+
+---
+
+## How It Works
+
+```
+Your Node.js App
+      │
+      │  uncaughtException / unhandledRejection
+      ▼
+ai-log-debugger-sdk
+      │
+      │  POST /api/errors/report
+      ▼
+AI Log Debugger Dashboard
+      │
+      │  AI analyzes error → suggests fix
+      ▼
+You get notified (Slack / Email)
+```
+
+---
+
+## Requirements
+
+- Node.js 16 or higher
+- An [AI Log Debugger](https://ai-debugger-fronted.vercel.app) account
+- Your API token (available in your dashboard after signup)
+
+---
+
+## Installation
 
 ```bash
 npm install ai-log-debugger-sdk
 ```
 
-(Abhi tak local package hai — publish hone se pehle `npm link` ya
-relative path se install karo.)
+---
 
-## Basic Usage
+## Quick Start
+
+Add these 2 lines at the very top of your main file (e.g. `server.js`, `app.js`, or `index.js`):
 
 ```js
-const debuggerSdk = require('ai-log-debugger-sdk');
+const aiDebugger = require('ai-log-debugger-sdk');
 
-debuggerSdk.init({
-  apiToken: 'your-api-token',   // signup/login response se milta hai
+aiDebugger.init({
+  apiToken: 'your-api-token',   // from your AI Log Debugger dashboard
+  endpoint: 'https://your-backend.com/api/errors/report',
+});
+```
+
+That's it. Every uncaught error and unhandled promise rejection in your app will now be automatically captured and reported to your dashboard.
+
+---
+
+## Getting Your API Token
+
+1. Sign up at [AI Log Debugger](https://ai-debugger-fronted.vercel.app)
+2. Go to **Settings → API Token**
+3. Copy your token and paste it into `init()`
+
+---
+
+## Usage Examples
+
+### Basic Node.js App
+
+```js
+const aiDebugger = require('ai-log-debugger-sdk');
+
+aiDebugger.init({
+  apiToken: 'your-api-token',
   endpoint: 'https://your-backend.com/api/errors/report',
 });
 
-// Bas! Ab har uncaught error/rejection automatically backend ko chali jayegi.
+// From this point, all uncaught errors are automatically reported.
+// Your app continues to work as normal.
 ```
 
-`endpoint` na do to default `https://your-backend.com/api/errors/report`
-use hoga — ise apne real backend URL se replace karna zaroori hai.
-
-## Manual Error Capture
-
-Kabhi kabhi tum khud chahte ho ke koi specific error report ho (jaise
-try/catch ke andar):
-
-```js
-try {
-  riskyOperation();
-} catch (err) {
-  debuggerSdk.captureError(err); // default severity: MEDIUM
-  // ya severity khud specify karo:
-  debuggerSdk.captureError(err, { severity: 'CRITICAL' });
-}
-```
-
-Valid severities: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` (kisi bhi case mein
-de do, SDK khud uppercase kar dega; invalid value pe MEDIUM default hoga).
-
-## Express Middleware
-
-Request-level errors automatically pakarne ke liye, apni error-handling
-chain ke SABSE AAKHIR mein lagao:
+### Express.js App
 
 ```js
 const express = require('express');
-const debuggerSdk = require('ai-log-debugger-sdk');
+const aiDebugger = require('ai-log-debugger-sdk');
 
 const app = express();
-debuggerSdk.init({ apiToken: 'xxx', endpoint: 'https://your-backend.com/api/errors/report' });
 
-// ... tumhari routes ...
+// Initialize at the top — before your routes
+aiDebugger.init({
+  apiToken: 'your-api-token',
+  endpoint: 'https://your-backend.com/api/errors/report',
+});
 
-app.use(debuggerSdk.expressErrorHandler()); // sabse aakhir mein
+// Your routes
+app.get('/', (req, res) => {
+  res.send('Hello World');
+});
+
+// Add error middleware at the very end — after all routes
+app.use(aiDebugger.expressErrorHandler());
+
+app.listen(3000);
 ```
 
-## Ye SDK kya NAHI karti (jaan bujh ke)
+### Manual Error Capture
 
-- Koi AI analysis khud nahi karti — `ai_fix` hamesha `"Analyzing..."` bhejti
-  hai, backend khud AI fix generate karta hai.
-- Koi log file watch nahi karti.
-- Koi breadcrumbs, batching, ya context/tags abhi support nahi karte —
-  future version mein aa sakte hain.
+Capture specific errors inside try/catch blocks:
+
+```js
+try {
+  await riskyOperation();
+} catch (err) {
+  // Report with default severity (MEDIUM)
+  aiDebugger.captureError(err);
+
+  // Or specify severity manually
+  aiDebugger.captureError(err, { severity: 'CRITICAL' });
+}
+```
+
+---
+
+## API Reference
+
+### `aiDebugger.init(options)`
+
+Initializes the SDK and attaches global error hooks.
+
+| Option | Type | Required | Description |
+|--------|------|----------|-------------|
+| `apiToken` | `string` | ✅ Yes | Your API token from the dashboard |
+| `endpoint` | `string` | No | Your backend URL (defaults to the AI Log Debugger endpoint) |
+
+---
+
+### `aiDebugger.captureError(err, options?)`
+
+Manually capture and report any error.
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `err` | `Error` | The error to capture |
+| `options.severity` | `string` | `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL` (default: `MEDIUM`) |
+
+Returns a `Promise<void>`.
+
+---
+
+### `aiDebugger.expressErrorHandler()`
+
+Returns an Express error-handling middleware. Must be placed **after all routes**.
+
+```js
+app.use(aiDebugger.expressErrorHandler());
+```
+
+---
+
+## Severity Levels
+
+| Level | When to use |
+|-------|-------------|
+| `LOW` | Minor issues, non-critical warnings |
+| `MEDIUM` | Standard errors (default) |
+| `HIGH` | Uncaught exceptions, serious failures |
+| `CRITICAL` | Fatal crashes, data loss risk |
+
+Severity values are case-insensitive — `critical`, `Critical`, and `CRITICAL` all work.
+
+---
+
+## Default Severity by Error Type
+
+| Error Type | Default Severity |
+|------------|-----------------|
+| `uncaughtException` | `HIGH` |
+| `unhandledRejection` | `MEDIUM` |
+| Express route error | `HIGH` |
+| Manual `captureError()` | `MEDIUM` |
+
+---
+
+## Error Reporting Payload
+
+Each error is sent to your backend with this structure:
+
+```json
+{
+  "api_token": "your-token",
+  "error_text": "Cannot read properties of undefined (reading 'id')",
+  "ai_fix": "Analyzing...",
+  "severity": "HIGH"
+}
+```
+
+The `ai_fix` field is populated by your AI Log Debugger backend — the SDK itself does not call any AI APIs.
+
+---
+
+## Reliability
+
+- **Non-blocking** — the SDK never slows down or crashes your app
+- **Retry on failure** — automatically retries once if the network request fails
+- **Silent failure** — if reporting fails after retry, a warning is logged but your app continues normally
+- **No dependencies** — uses only Node.js built-in modules (`http`, `https`)
+
+---
 
 ## Testing
 
@@ -79,5 +221,35 @@ app.use(debuggerSdk.expressErrorHandler()); // sabse aakhir mein
 npm test
 ```
 
-Node.js ka built-in test runner (`node --test`) use hota hai — koi extra
-dependency install nahi karni parti.
+Uses Node.js built-in test runner — no extra dependencies required.
+
+Test coverage includes:
+- `init()` configuration and hook setup
+- Correct payload sent to backend (via mock HTTP server)
+- `uncaughtException` and `unhandledRejection` hook behavior
+- Severity auto-detection and normalization
+- Network failure handling (no crash on failure)
+- Express middleware behavior
+
+---
+
+## Coming Soon
+
+- 🐍 **Python SDK** — `pip install ai-log-debugger-sdk`
+- 🐘 **PHP SDK** — `composer require ai-log-debugger/sdk`
+- ☕ **Java SDK**
+- 🟦 **TypeScript types** for this package
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE) for details.
+
+---
+
+## Links
+
+- [Dashboard](https://ai-debugger-fronted.vercel.app)
+- [Report an Issue](https://github.com/your-username/ai-log-debugger-sdk-node/issues)
+- [npm Package](https://www.npmjs.com/package/ai-log-debugger-sdk)
