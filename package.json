@@ -1,0 +1,13 @@
+{
+  "name": "ai-log-debugger-sdk",
+  "version": "1.0.0",
+  "description": "Node.js error tracking SDK — captures uncaught errors and reports them to your AI Log Debugger backend.",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test test/index.test.js"
+  },
+  "keywords": ["error-tracking", "logging", "debugging"],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {}
+}
